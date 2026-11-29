@@ -5032,7 +5032,15 @@ void Racer_UpdateFromControls(Racer* racer, Controller* controller) {
         }
         var_ft4 = racer->unk_5C.z;
     }
+#ifdef PORT
+    /* CPU speed (%): scale a CPU's commanded speed here, where it is read, so the stored target
+       never compounds on ticks that keep it (Death Race, the GP ending). */
+    const f32 gdxSpeedTarget =
+        (racer->stateFlags & RACER_STATE_CPU_CONTROLLED) ? racer->unk_1EC * gdx_cpu_speed_scale() : racer->unk_1EC;
+    if (((buttonCurrent | buttonReleased) & BTN_A) && (racer->speed < gdxSpeedTarget)) {
+#else
     if (((buttonCurrent | buttonReleased) & BTN_A) && (racer->speed < racer->unk_1EC)) {
+#endif
         if (var_ft4 <= 0.0f) {
             var_ft4 = 0.0f;
             var_fv1 = var_fs1;

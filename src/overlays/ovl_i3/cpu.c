@@ -1667,14 +1667,14 @@ void Cpu_GenerateInputs(Racer* racer, Controller* controller) {
         }
     }
 #ifdef PORT
-    /* CPU speed (%): the commanded speed, corner caps included, so the faster drive force in
-       racer.c is not cut back to the stock pace. */
-    racer->unk_1EC *= gdx_cpu_speed_scale();
-    // Inputs run every 4th frame per racer (the id & 3 gate above), so sample on that cadence.
+    /* CPU speed (%) scales this commanded speed where racer.c reads it, never here: some ticks
+       (Death Race, the GP ending) keep unk_1EC from the previous tick, so scaling the stored value
+       would compound every tick. Inputs run every 4th frame per racer (the id & 3 gate above), so
+       sample on that cadence. */
     if ((racer->id == gNumPlayers || racer->position == 1) && (((gGameFrameCount >> 2) % 150) == 0)) {
         gdx_cpu_speed_log_sample(racer->id, racer->lap, racer->position, racer->speed, sPlayerRacer->speed,
-                                 gdxPreCapTarget, D_i3_8013DBE8[var_a3], racer->unk_1EC, racer->unk_1E8,
-                                 racer->accelerationForce, racer->unk_398, racer->raceTime);
+                                 gdxPreCapTarget, D_i3_8013DBE8[var_a3], racer->unk_1EC * gdx_cpu_speed_scale(),
+                                 racer->unk_1E8, racer->accelerationForce, racer->unk_398, racer->raceTime);
     }
 #endif
     controller->buttonCurrent |= BTN_A;
