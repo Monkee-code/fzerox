@@ -787,6 +787,12 @@ int gdx_split_gp_active(void) {
     return (gGameMode == GAMEMODE_GP_RACE) && (gNumPlayers >= 2) && (gTitleDemoState == TITLE_DEMO_INACTIVE);
 }
 
+/* Enhancements > Gameplay > Infinite lives (issue #68): no Grand Prix retire or pause-menu restart costs a spare
+   machine, so a cup never ends in GAME OVER. G-NET rooms race in Practice mode and never reach this. */
+int gdx_infinite_lives(void) {
+    return (gGameMode == GAMEMODE_GP_RACE) && (CVarGetInteger("gEnhancements.Gameplay.InfiniteLives", 0) != 0);
+}
+
 int gdx_split_gp_player_out(int player) {
     return (player >= 0) && (player < GDX_SPLIT_GP_MAX_PLAYERS) && ((sGdxSplitOut >> player) & 1);
 }
@@ -819,9 +825,23 @@ int gdx_split_gp_race_outcome(void) {
     u32 lost = 0;
 
     if ((sGdxSplitOutcome < 0) && (D_800E5FBC != 0) && gdx_split_gp_active()) {
+        s16 spare[GDX_SPLIT_GP_MAX_PLAYERS];
+        s16* lives = gPlayerLives;
+        s32 i;
+
+        if (gdx_infinite_lives()) {
+            /* Infinite lives: settle on a copy that always has a spare, so a retire costs nothing and puts no one out. */
+            for (i = 0; i < GDX_SPLIT_GP_MAX_PLAYERS; i++) {
+                spare[i] = (gPlayerLives[i] > 0) ? gPlayerLives[i] : 1;
+            }
+            lives = spare;
+        }
         sGdxSplitOutcome =
             gdx_split_gp_resolve(gNumPlayers, gdx_split_gp_players_with(RACER_STATE_FINISHED),
-                                 gdx_split_gp_players_with(RACER_STATE_RETIRED), &sGdxSplitOut, gPlayerLives, &lost);
+                                 gdx_split_gp_players_with(RACER_STATE_RETIRED), &sGdxSplitOut, lives, &lost);
+        if (lives != gPlayerLives) {
+            lost = 0;
+        }
         if (lost != 0) {
             gdx_split_gp_lives_flash(lost, -1);
             if (gEnableRaceSfx) {
@@ -833,6 +853,9 @@ int gdx_split_gp_race_outcome(void) {
 }
 
 int gdx_split_gp_pause_retry_allowed(void) {
+    if (gdx_infinite_lives()) {
+        return 1;
+    }
     return gdx_split_gp_retry_allowed(gNumPlayers, gdx_split_gp_players_with(RACER_STATE_FINISHED), sGdxSplitOut,
                                       gPlayerLives);
 }
@@ -840,6 +863,9 @@ int gdx_split_gp_pause_retry_allowed(void) {
 void gdx_split_gp_pause_retry_pay(void) {
     u32 lost = 0;
 
+    if (gdx_infinite_lives()) {
+        return;
+    }
     gdx_split_gp_retry_cost(gNumPlayers, gdx_split_gp_players_with(RACER_STATE_FINISHED), sGdxSplitOut, gPlayerLives,
                             &lost);
     gdx_split_gp_lives_flash(lost, -1);
@@ -961,6 +987,12 @@ void Racer_IncreaseLife(s32 playerIndex) {
 
 void Racer_DecreaseLife(s32 playerIndex) {
 
+#ifdef PORT
+    if (gdx_infinite_lives()) {
+        D_800F80C4 = 0;
+        return;
+    }
+#endif
     if (--gPlayerLives[playerIndex] >= 0) {
         Hud_TriggerLivesDecrease();
     }

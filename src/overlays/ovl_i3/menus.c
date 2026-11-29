@@ -3906,6 +3906,11 @@ Gfx* Menus_DrawDeathRacePause(Gfx* gfx) {
 #ifdef PORT
 /* The life the pause menu's Retry and Settings spend. */
 static void Menus_PayGpRestartLife(void) {
+    extern int gdx_infinite_lives(void); // decomp/src/game/racer.c
+
+    if (gdx_infinite_lives()) {
+        return;
+    }
     if (gdx_split_gp_active()) {
         gdx_split_gp_pause_retry_pay();
         if (gTitleDemoState == TITLE_DEMO_INACTIVE) {
